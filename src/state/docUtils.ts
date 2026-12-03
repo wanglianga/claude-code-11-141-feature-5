@@ -3,6 +3,7 @@
  */
 import { Dir, FlowNode, FlowPort, ProjectDoc } from '../types';
 import { SCENARIO } from '../geometry/benchmark';
+import { sanitizeExecutionConfig } from '../execution/definition';
 
 /**
  * 求解输入版本指纹：只要影响几何/代价的内容变化（画布、罚值、节点矩形、
@@ -215,6 +216,7 @@ export function parseDoc(raw: unknown): ProjectDoc | null {
     relations.push({ id: rel.id, sourcePortId: rel.sourcePortId, targetPortId: rel.targetPortId });
     relIds.add(rel.id);
   }
+  const execution = sanitizeExecutionConfig(r.execution);
   return {
     name: typeof r.name === 'string' && r.name.trim() ? r.name : '未命名工程',
     width: W,
@@ -223,6 +225,7 @@ export function parseDoc(raw: unknown): ProjectDoc | null {
     nodes,
     ports,
     relations,
+    ...(execution ? { execution } : {}),
   };
 }
 

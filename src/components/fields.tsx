@@ -46,6 +46,7 @@ export function NumberCommit({
   step = 1,
   className,
   ariaLabel,
+  disabled = false,
 }: {
   value: number;
   onCommit: (v: number) => void;
@@ -54,6 +55,7 @@ export function NumberCommit({
   step?: number;
   className?: string;
   ariaLabel?: string;
+  disabled?: boolean;
 }) {
   const [draft, setDraft] = useState(String(value));
   useEffect(() => setDraft(String(value)), [value]);
@@ -77,6 +79,7 @@ export function NumberCommit({
       min={min}
       max={max}
       step={step}
+      disabled={disabled}
       aria-label={ariaLabel}
       onChange={(e) => setDraft(e.target.value)}
       onBlur={commit}

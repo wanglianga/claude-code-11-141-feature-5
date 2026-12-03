@@ -16,6 +16,7 @@ import {
   Selection,
   ViewState,
 } from '../types';
+import type { ExecAnnotation, ExecRole, ExecutionDraftConfig, StrategyId } from '../execution/types';
 import {
   cloneDoc,
   createSeedDoc,
@@ -172,6 +173,77 @@ export class ProjectStore {
   loadSeed(): void {
     this.replaceDoc(createSeedDoc());
     this.setNotice('已载入“双框三挡板”示例工程', 'success');
+  }
+
+  /** 直接载入一份完整文档（教学示例等），不进入撤销栈；与 loadSeed 同语义 */
+  loadDocument(doc: ProjectDoc, noticeText?: string): void {
+    this.replaceDoc(doc);
+    if (noticeText) this.setNotice(noticeText, 'success');
+    else this.emit();
+  }
+
+  // ---------- 教学执行稿标注（随文档持久化、可撤销） ----------
+
+  private patchExecution(mutator: (cfg: ExecutionDraftConfig) => void): void {
+    this.commit((d) => {
+      if (!d.execution) {
+        d.execution = { capacity: 2, strategy: 'critical', annotations: {} };
+      }
+      mutator(d.execution);
+    });
+  }
+
+  /** 给基础节点赋执行角色；任务默认耗时 1，汇合默认等待选择匹配分叉 */
+  setExecRole(nodeId: string, role: ExecRole): void {
+    if (!this.doc.nodes.some((n) => n.id === nodeId)) return;
+    this.patchExecution((cfg) => {
+      const prev = cfg.annotations[nodeId] ?? {};
+      const ann: ExecAnnotation = { role };
+      if (role === 'task') {
+        ann.duration = typeof prev.duration === 'number' && Number.isInteger(prev.duration) && prev.duration >= 1
+          ? prev.duration
+          : 1;
+      }
+      if (role === 'join' && typeof prev.matchForkId === 'string') {
+        ann.matchForkId = prev.matchForkId;
+      }
+      cfg.annotations[nodeId] = ann;
+    });
+  }
+
+  setExecDuration(nodeId: string, duration: number): void {
+    const v = Math.max(1, Math.min(100000, Math.round(duration)));
+    this.patchExecution((cfg) => {
+      const ann = cfg.annotations[nodeId] ?? { role: 'task' as ExecRole };
+      ann.role = 'task';
+      ann.duration = v;
+      cfg.annotations[nodeId] = ann;
+    });
+  }
+
+  setExecJoinMatch(nodeId: string, forkId: string | null): void {
+    this.patchExecution((cfg) => {
+      const ann = cfg.annotations[nodeId] ?? { role: 'join' as ExecRole };
+      ann.role = 'join';
+      if (forkId) ann.matchForkId = forkId;
+      else delete ann.matchForkId;
+      cfg.annotations[nodeId] = ann;
+    });
+  }
+
+  setExecCapacity(capacity: number): void {
+    const v = Math.max(1, Math.min(9999, Math.round(capacity)));
+    if (this.doc.execution?.capacity === v) return;
+    this.patchExecution((cfg) => {
+      cfg.capacity = v;
+    });
+  }
+
+  setExecStrategy(strategy: StrategyId): void {
+    if (this.doc.execution?.strategy === strategy) return;
+    this.patchExecution((cfg) => {
+      cfg.strategy = strategy;
+    });
   }
 
   // ---------- 通知 ----------

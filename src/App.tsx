@@ -1,18 +1,26 @@
-import { useEffect, useRef } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { ProjectStore } from './state/store';
 import { PathEngine } from './state/pathEngine';
 import { useStore } from './state/useStore';
-import Toolbar from './components/Toolbar';
+import { ExecutionController } from './execution/ExecutionController';
+import Toolbar, { AppMode } from './components/Toolbar';
 import LeftPanel from './components/LeftPanel';
 import RightPanel from './components/RightPanel';
 import Canvas from './components/Canvas';
 import StatusBar from './components/StatusBar';
 import Toast from './components/Toast';
+import ExecutionStudio from './components/execution/ExecutionStudio';
 
 export default function App({ store: injectedStore }: { store?: ProjectStore } = {}) {
   const storeRef = useRef<ProjectStore | null>(null);
   if (!storeRef.current) storeRef.current = injectedStore ?? new ProjectStore();
   const store = useStore(storeRef.current);
+
+  const execRef = useRef<ExecutionController | null>(null);
+  if (!execRef.current) execRef.current = new ExecutionController(storeRef.current);
+  const exec = execRef.current;
+
+  const [mode, setMode] = useState<AppMode>('edit');
   const engineRef = useRef<PathEngine | null>(null);
 
   // 初始化 IndexedDB 工程，随后启动版本化路径引擎
@@ -31,6 +39,12 @@ export default function App({ store: injectedStore }: { store?: ProjectStore } =
       engineRef.current = null;
     };
   }, [store]);
+
+  // 卸载时释放执行控制器（定时器/持久化/监听）
+  useEffect(() => {
+    const controller = execRef.current;
+    return () => controller?.dispose();
+  }, []);
 
   // 文档修订后防抖自动保存（路径回填不改变 revision，不会触发保存循环）
   useEffect(() => {
@@ -73,15 +87,19 @@ export default function App({ store: injectedStore }: { store?: ProjectStore } =
 
   return (
     <div className="app">
-      <Toolbar store={store} />
-      <div className="app-body">
-        <LeftPanel store={store} />
-        <main className="canvas-main">
-          <Canvas store={store} />
-          <StatusBar store={store} />
-        </main>
-        <RightPanel store={store} />
-      </div>
+      <Toolbar store={store} mode={mode} onModeChange={setMode} />
+      {mode === 'edit' ? (
+        <div className="app-body">
+          <LeftPanel store={store} />
+          <main className="canvas-main">
+            <Canvas store={store} />
+            <StatusBar store={store} />
+          </main>
+          <RightPanel store={store} />
+        </div>
+      ) : (
+        <ExecutionStudio store={store} exec={exec} />
+      )}
       <Toast store={store} />
     </div>
   );

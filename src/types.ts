@@ -5,6 +5,7 @@
  * 画布为有限整数网格 [0, W] × [0, H]，所有模型坐标均为整数。
  * 节点是闭矩形 [x, x+w] × [y, y+h]，其边界同样不可被任何线段触碰。
  */
+import type { ExecutionDraftConfig } from './execution/types';
 
 /** 方向编号：固定次序 E(0, +x) → S(1, +y) → W(2, -x) → N(3, -y) */
 export type Dir = 0 | 1 | 2 | 3;
@@ -82,6 +83,11 @@ export interface ProjectDoc {
   nodes: FlowNode[];
   ports: FlowPort[];
   relations: FlowRelation[];
+  /**
+   * 教学流程执行稿配置：直接在基础节点上赋入口/出口/任务(正整数耗时)/分叉/汇合。
+   * 可选；旧文档与纯几何示例可以没有，执行工作室按默认空稿处理。
+   */
+  execution?: ExecutionDraftConfig;
 }
 
 export type SelectionKind = 'node' | 'port' | 'relation';
